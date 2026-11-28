@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import axios from 'axios'
-import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShoppingBasket, MapPin, Search, UserRound, ShoppingCart, Menu, Plus, Minus, Trash2, Store, Package, LogOut } from 'lucide-react'
 import { api, logout as apiLogout } from './api'
 import { useAuth } from './auth'
+import { getRoleNavLinks } from './utils/roleLinks'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SecurityHeaders } from './components/SecurityHeaders'
+import MobileBottomNav from './components/MobileBottomNav'
 import RegisterPage from './pages/RegisterPage'
 import AccountPage from './pages/AccountPage'
 import CustomerOrdersPage from './pages/CustomerOrdersPage'
@@ -33,7 +35,7 @@ function apiErrorMessage(error:unknown,fallback:string) {
 }
 
 function App() {
-  const { isAuthenticated, login: authLogin, fetchProfile } = useAuth()
+  const { isAuthenticated, login: authLogin, fetchProfile, hasRole } = useAuth()
   const [area,setArea] = useState('Tongi')
   const [areas,setAreas] = useState<{id:number;name:string}[]>([])
   const [shops,setShops] = useState<Shop[]>([])
@@ -43,8 +45,11 @@ function App() {
   const [user,setUser] = useState<any>(null)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
+  const [mobileMenuOpen,setMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [searchParams] = useSearchParams()
+  const mobileRoleLinks = getRoleNavLinks(hasRole)
   const areaId = areas.find(a=>a.name===area)?.id
   const requestedAreaId = searchParams.get('area')
   const categoryImages = {
@@ -67,6 +72,7 @@ function App() {
     try { const r=await api.get('/cart/'); setCart(r.data) } catch {}
   }
   useEffect(()=>{load(); refreshCart()},[])
+  useEffect(()=>{setMobileMenuOpen(false)},[pathname])
   useEffect(()=>{
     const requestedArea=areas.find(a=>String(a.id)===requestedAreaId)
     if(requestedArea) setArea(requestedArea.name)
@@ -105,6 +111,26 @@ function App() {
       <Link to="/track-order" className="icon-link"><Package size={18}/><span>Track order</span></Link>
       <Link to="/account" className="icon-link"><UserRound size={19}/><span>অ্যাকাউন্ট</span></Link>
       <Link to="/cart" className="cart-link"><ShoppingCart size={19}/><span>Cart</span><b>{count}</b></Link>
+      <div className="mobile-menu-wrap">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          aria-label="মেনু"
+          aria-expanded={mobileMenuOpen}
+          onClick={()=>setMobileMenuOpen(open=>!open)}
+        >
+          <Menu size={20}/>
+        </button>
+        {mobileMenuOpen && (
+          <div className="mobile-menu-dropdown" role="menu">
+            {mobileRoleLinks.map(item=>(
+              <Link key={item.to} to={item.to} role="menuitem" onClick={()=>setMobileMenuOpen(false)}>
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </header>
     {notice && <div className="notice" onClick={()=>setNotice('')}>{notice} <button>×</button></div>}
     <Routes>
@@ -174,6 +200,7 @@ function App() {
       <Route path="*" element={<main className="page"><h1>পৃষ্ঠা পাওয়া যায়নি</h1><Link to="/">হোমে ফিরুন</Link></main>}/>
     </Routes>
     <footer><div className="footer-brand">ElakaBazar</div><p>আপনার এলাকার বাজার, এখন আপনার হাতেই।</p><small>© 2026 ElakaBazar. Local shops, connected.</small></footer>
+      <MobileBottomNav cartCount={count} />
       </div>
     </>
   )

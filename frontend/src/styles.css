@@ -209,3 +209,23 @@
 .location-form label{display:grid;gap:7px;font-size:12px;font-weight:700;color:#405548}
 .location-form select{padding:11px;border:1px solid #dfe7df;border-radius:8px;background:#fff;color:#263b2d}
 .location-form button{justify-self:start}
+
+.mobile-bottom-nav{display:none}
+.mobile-menu-wrap{display:none}
+.account-links-grid{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:900px){
+  .mobile-menu-wrap{display:block;position:relative}
+  .mobile-menu-btn{width:38px;height:38px;border:1px solid #dfeae0;border-radius:10px;background:#fff;color:#16834a;display:grid;place-items:center;cursor:pointer}
+  .mobile-menu-dropdown{position:absolute;top:calc(100% + 8px);right:0;min-width:190px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e7eee8;border-radius:12px;box-shadow:0 12px 30px rgba(17,53,36,.12);padding:6px;display:grid;gap:2px;z-index:45}
+  .mobile-menu-dropdown a{padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;color:#20392a;display:block}
+  .mobile-menu-dropdown a:hover{background:#eaf5e9;color:#16834a}
+}
+@media(max-width:767px){
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{position:fixed;bottom:0;left:0;right:0;width:100%;max-width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid #e7eee8;box-shadow:0 -4px 18px rgba(17,53,36,.08);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:40}
+  .mobile-bottom-nav-item{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 2px;color:#64748b;font-size:11px;font-weight:600;text-decoration:none;transition:color .15s ease}
+  .mobile-bottom-nav-item.active{color:#198754;font-weight:700}
+  .mobile-bottom-nav-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+  .mobile-bottom-nav-badge{position:absolute;top:-6px;right:-10px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#198754;color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 0 0 2px #fff}
+  .mobile-bottom-nav-label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+}

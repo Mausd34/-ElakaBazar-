@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, logout } from '../api'
+import { api } from '../api'
 import { useAuth } from '../auth'
+import { getRoleNavLinks } from '../utils/roleLinks'
 
 type Profile = { id: string; username: string; phone: string | null; full_name: string; role: string }
 
 export default function AccountPage() {
-  const { isAuthenticated, logout: authLogout } = useAuth()
+  const { isAuthenticated, logout: authLogout, hasRole } = useAuth()
+  const roleLinks = getRoleNavLinks(hasRole)
   const navigate = useNavigate()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [error, setError] = useState('')
@@ -55,6 +57,18 @@ export default function AccountPage() {
       </div>
     </section>
     }
+    {profile && (
+      <section className="workflow-panel account-role-links">
+        <h2>দ্রুত নেভিগেশন</h2>
+        <div className="account-links-grid">
+          {roleLinks.map((item) => (
+            <Link key={item.to} className="secondary-btn" to={item.to}>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+    )}
     </main>
   )
 }
