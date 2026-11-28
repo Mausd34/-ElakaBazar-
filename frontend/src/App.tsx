@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ShoppingBasket, MapPin, Search, UserRound, ShoppingCart, Menu, Plus, Minus, Trash2, Store, Package, LogOut } from 'lucide-react'
+import { ShoppingBasket, MapPin, Search, UserRound, ShoppingCart, Menu, MessageCircle, Plus, Minus, Trash2, Store, Package, LogOut } from 'lucide-react'
 import { api, logout as apiLogout } from './api'
 import { useAuth } from './auth'
 import { getRoleNavLinks } from './utils/roleLinks'
+import { getUnreadCount } from './services/messaging'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SecurityHeaders } from './components/SecurityHeaders'
 import MobileBottomNav from './components/MobileBottomNav'
@@ -16,7 +17,9 @@ import DeliveryAgentPage from './pages/DeliveryAgentPage'
 import AdminDashboardPage from './pages/AdminDashboardPage'
 import ShopkeeperApplicationPage from './pages/ShopkeeperApplicationPage'
 import LocationPage from './pages/LocationPage'
+import MessagesPage from './pages/MessagesPage'
 import ReviewSection from './components/ReviewSection'
+import ShopkeeperMessagesPanel from './components/ShopkeeperMessagesPanel'
 
 type Shop = { id:number; name:string; area_name:string; address:string; delivery_fee:string; minimum_order:string }
 type Product = { id:number; shop:number; shop_name:string; product:number; product_name:string; product_name_bn:string; unit:string; image_url:string; category_name:string; price:string; stock:string }
@@ -45,6 +48,7 @@ function App() {
   const [user,setUser] = useState<any>(null)
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
+  const [unreadMessages,setUnreadMessages] = useState(0)
   const [mobileMenuOpen,setMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -71,7 +75,12 @@ function App() {
     if (!isAuthenticated) return
     try { const r=await api.get('/cart/'); setCart(r.data) } catch {}
   }
+  async function refreshUnreadMessages() {
+    if (!isAuthenticated) { setUnreadMessages(0); return }
+    try { const summary = await getUnreadCount(); setUnreadMessages(summary.unread_count) } catch {}
+  }
   useEffect(()=>{load(); refreshCart()},[])
+  useEffect(()=>{ void refreshUnreadMessages() },[isAuthenticated, pathname])
   useEffect(()=>{setMobileMenuOpen(false)},[pathname])
   useEffect(()=>{
     const requestedArea=areas.find(a=>String(a.id)===requestedAreaId)
@@ -91,6 +100,12 @@ function App() {
     } catch(e:any) { setNotice(e.response?.data?.detail || 'পণ্য যোগ করা যায়নি।') }
     finally {setBusy(false)}
   }
+  function openShopChat(shopId:number, productId?:number) {
+    if (!isAuthenticated) { navigate('/login'); return }
+    const params = new URLSearchParams({ shop: String(shopId) })
+    if (productId) params.set('product', String(productId))
+    navigate(`/messages?${params.toString()}`)
+  }
   async function clearCart() { await api.delete('/cart/'); await refreshCart() }
   async function logout() {
     await apiLogout()
@@ -109,6 +124,7 @@ function App() {
       <div className="searchbox"><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products or stores..."/></div>
       <nav><Link to="/shops">দোকান</Link><Link to="/locations">এলাকা</Link><Link to="/orders">অর্ডার</Link><Link to="/shopkeeper">দোকানদার</Link><Link to="/shopkeeper/inventory">ইনভেন্টরি</Link><Link to="/shopkeeper/apply">দোকান আবেদন</Link><Link to="/delivery">ডেলিভারি</Link><Link to="/admin">অ্যাডমিন</Link></nav>
       <Link to="/track-order" className="icon-link"><Package size={18}/><span>Track order</span></Link>
+      <Link to="/messages" className="icon-link message-header-link"><MessageCircle size={18}/><span>মেসেজ</span>{unreadMessages > 0 && <b className="nav-badge">{unreadMessages}</b>}</Link>
       <Link to="/account" className="icon-link"><UserRound size={19}/><span>অ্যাকাউন্ট</span></Link>
       <Link to="/cart" className="cart-link"><ShoppingCart size={19}/><span>Cart</span><b>{count}</b></Link>
       <div className="mobile-menu-wrap">
@@ -154,8 +170,8 @@ function App() {
         </section>
         <section className="stats"><div><b>{shops.length}+</b><span>স্থানীয় দোকান</span></div><div><b>{products.length}+</b><span>পণ্য</span></div><div><b>১টি ট্যাপ</b><span>সহজ অর্ডার</span></div></section>
         <section className="section"><div className="section-head"><div><span className="eyebrow">ক্যাটাগরি অনুযায়ী</span><h2>জনপ্রিয় পণ্য</h2></div><span className="muted">দৈনন্দিন প্রয়োজনীয় জিনিস</span></div><div className="categories">{[['🥬','শাকসবজি'],['🥚','ডিম ও দুধ'],['🍎','ফলমূল'],['🍚','চাল ও ডাল'],['🧴','নিত্যপণ্য'],['🐟','মাছ ও মাংস']].map(([emoji,name])=><button className="category" key={name} onClick={()=>setSearch(name)} style={{backgroundImage:`linear-gradient(180deg, rgba(255,255,255,0.72), rgba(255,255,255,0.9)), url(${categoryImages[name as keyof typeof categoryImages]})`, backgroundSize:'cover', backgroundPosition:'center'}}><span>{emoji}</span><b>{name}</b></button>)}</div></section>
-        <section className="section" id="products"><div className="section-head"><div><span className="eyebrow">স্থানীয় দোকান থেকে</span><h2>সেরা পণ্যসমূহ</h2></div><span className="muted">{area}</span></div><div className="product-grid">{visibleProducts.map(p=><article className="product-card" key={p.id}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.product_name}/>:<span>🛒</span>}<small>{p.category_name}</small></div><div className="product-info"><span className="muted shop-name"><Store size={13}/>{p.shop_name}</span><h3>{p.product_name_bn || p.product_name}</h3><p className="muted">{p.product_name} · {p.unit}</p><div className="product-bottom"><b>৳{Number(p.price).toFixed(2)}</b><button disabled={busy} onClick={()=>addToCart(p)} aria-label="Add to cart"><Plus size={18}/></button></div></div></article>)}</div>{visibleProducts.length===0&&<div className="empty"><Package size={32}/><h3>এখনও কোনো পণ্য পাওয়া যায়নি</h3><p>অন্য এলাকা বা পণ্য দিয়ে খুঁজে দেখুন।</p></div>}</section>
-        <section className="section"><div className="section-head"><div><span className="eyebrow">আপনার আবাসনের কাছাকাছি</span><h2>আপনার এলাকার দোকান</h2></div><Link to="/shops" className="text-link">সব দোকান দেখুন →</Link></div><div className="shop-grid">{shops.map(s=><div className="shop-card" key={s.id}><div className="shop-avatar"><Store size={26}/></div><div><h3>{s.name}</h3><p className="muted">{s.area_name} · {s.address}</p><small>ডেলিভারি ৳{s.delivery_fee} · মিনিমাম ৳{s.minimum_order}</small></div></div>)}</div></section>
+        <section className="section" id="products"><div className="section-head"><div><span className="eyebrow">স্থানীয় দোকান থেকে</span><h2>সেরা পণ্যসমূহ</h2></div><span className="muted">{area}</span></div><div className="product-grid">{visibleProducts.map(p=><article className="product-card" key={p.id}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.product_name}/>:<span>🛒</span>}<small>{p.category_name}</small></div><div className="product-info"><span className="muted shop-name"><Store size={13}/>{p.shop_name}</span><h3>{p.product_name_bn || p.product_name}</h3><p className="muted">{p.product_name} · {p.unit}</p><div className="product-bottom"><b>৳{Number(p.price).toFixed(2)}</b><button disabled={busy} onClick={()=>addToCart(p)} aria-label="Add to cart"><Plus size={18}/></button></div><button type="button" className="message-shop-btn" onClick={()=>openShopChat(p.shop, p.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></article>)}</div>{visibleProducts.length===0&&<div className="empty"><Package size={32}/><h3>এখনও কোনো পণ্য পাওয়া যায়নি</h3><p>অন্য এলাকা বা পণ্য দিয়ে খুঁজে দেখুন।</p></div>}</section>
+        <section className="section"><div className="section-head"><div><span className="eyebrow">আপনার আবাসনের কাছাকাছি</span><h2>আপনার এলাকার দোকান</h2></div><Link to="/shops" className="text-link">সব দোকান দেখুন →</Link></div><div className="shop-grid">{shops.map(s=><div className="shop-card" key={s.id}><div className="shop-avatar"><Store size={26}/></div><div className="shop-card-body"><h3>{s.name}</h3><p className="muted">{s.area_name} · {s.address}</p><small>ডেলিভারি ৳{s.delivery_fee} · মিনিমাম ৳{s.minimum_order}</small><button type="button" className="message-shop-btn" onClick={()=>openShopChat(s.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></div>)}</div></section>
         <section className="section team-section">
           <div className="section-head"><div><span className="eyebrow">আমাদের পরিচয়</span><h2>আমাদের টিম</h2></div></div>
           <div className="team-grid">
@@ -182,7 +198,8 @@ function App() {
         </section>
         <ReviewSection shopId="shop-1" />
       </main>}/>
-      <Route path="/shops" element={<main className="page"><h1>আপনার এলাকার দোকান</h1><div className="shop-grid">{shops.map(s=><div className="shop-card" key={s.id}><div className="shop-avatar"><Store/></div><div><h3>{s.name}</h3><p>{s.area_name} · {s.address}</p></div></div>)}</div></main>}/>
+      <Route path="/shops" element={<main className="page"><h1>আপনার এলাকার দোকান</h1><div className="shop-grid">{shops.map(s=><div className="shop-card" key={s.id}><div className="shop-avatar"><Store/></div><div className="shop-card-body"><h3>{s.name}</h3><p>{s.area_name} · {s.address}</p><button type="button" className="message-shop-btn" onClick={()=>openShopChat(s.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></div>)}</div></main>}/>
+      <Route path="/messages" element={<ProtectedRoute><MessagesPage onUnreadChanged={()=>void refreshUnreadMessages()}/></ProtectedRoute>}/>
       <Route path="/locations" element={<LocationPage/>}/>
       <Route path="/track-order" element={<OrderTrackingPage/>}/>
       <Route path="/payment-result" element={<PaymentResultPage/>}/>
@@ -196,7 +213,7 @@ function App() {
       <Route path="/admin" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminDashboardPage/></ProtectedRoute>}/>
       <Route path="/login" element={<Login onLogin={async(u)=>{await authLogin(u.username,u.password);await fetchProfile();await refreshCart();navigate('/account')}}/>}/>
       <Route path="/cart" element={<ProtectedRoute><CartPage cart={cart} refresh={refreshCart} clear={clearCart}/></ProtectedRoute>}/>
-      <Route path="/shopkeeper" element={<ShopkeeperPage/>}/>
+      <Route path="/shopkeeper" element={<ShopkeeperPage onUnreadChanged={()=>void refreshUnreadMessages()}/>}/>
       <Route path="*" element={<main className="page"><h1>পৃষ্ঠা পাওয়া যায়নি</h1><Link to="/">হোমে ফিরুন</Link></main>}/>
     </Routes>
     <footer><div className="footer-brand">ElakaBazar</div><p>আপনার এলাকার বাজার, এখন আপনার হাতেই।</p><small>© 2026 ElakaBazar. Local shops, connected.</small></footer>
@@ -457,7 +474,7 @@ function PaymentResultPage(){
  }
  return <main className="page payment-result"><span className="eyebrow">PAYMENT UPDATE</span><h1>{messages[status||'']||'পেমেন্টের অবস্থা পাওয়া যায়নি।'}</h1>{order&&<p>অর্ডার নম্বর: <b>{order}</b></p>}<div className="hero-actions"><Link className="primary-btn" to="/orders">আমার অর্ডার</Link><Link className="secondary-btn" to="/cart">কার্টে ফিরুন</Link></div></main>
 }
-function ShopkeeperPage(){
+function ShopkeeperPage({onUnreadChanged}:{onUnreadChanged?:()=>void}){
  type OwnedShop = { id:number; name:string; area:number; area_name:string; address:string; phone:string; description:string; status:string; delivery_fee:string; minimum_order:string; is_open:boolean }
  type CatalogProduct = { id:number; name:string; name_bn:string; category:number; category_name:string; unit:string; image_url:string }
  type Listing = { id:number; shop:number; shop_name:string; product:number; product_name:string; product_name_bn:string; unit:string; image_url:string; category_name:string; price:string; stock:string; is_available:boolean }
@@ -640,6 +657,7 @@ function ShopkeeperPage(){
        </section>
      </>:selectedShopRecord&&<section className="dashboard-panel approval-notice"><h2>দোকান অনুমোদনের অপেক্ষায়</h2><p>Admin অনুমোদন করলে দোকান ক্রেতাদের কাছে দেখা যাবে এবং আপনি পণ্য যোগ করতে পারবেন।</p></section>}
    </>}
+   <ShopkeeperMessagesPanel onUnreadChanged={onUnreadChanged} />
  </main>
 }
 export default App

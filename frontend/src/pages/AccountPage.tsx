@@ -48,6 +48,7 @@ export default function AccountPage() {
       <div><h2>{profile.full_name || 'নাম দেওয়া হয়নি'}</h2><p>{profile.phone || profile.username}</p><span className="status-pill">{profile.role}</span></div>
       <div className="profile-actions">
         <Link className="primary-btn" to="/orders">অর্ডার দেখুন</Link>
+        <Link className="secondary-btn" to="/messages">আমার মেসেজ</Link>
         {profile.role === 'SHOPKEEPER' && (
           <Link className="secondary-btn" to="/shopkeeper/inventory">ইনভেন্টরি পরিচালনা</Link>
         )}
