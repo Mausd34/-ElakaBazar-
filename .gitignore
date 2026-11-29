@@ -72,3 +72,4 @@ Thumbs.db
 tmp/
 temp/
 >>>>>>> e54f87a8fdeff650121f4136381f3af6e010713a
+db.sqlite3
