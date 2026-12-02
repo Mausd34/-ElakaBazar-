@@ -364,9 +364,9 @@ function AdminOrdersPage() {
  </main>
 }
 
-function Login({onLogin}:{onLogin:(u:{username:string;password:string})=>void}) {
+function Login({onLogin}:{onLogin:(u:{username:string;password:string})=>Promise<void>}) {
  const [username,setUsername]=useState(''); const [password,setPassword]=useState(''); const [error,setError]=useState('')
- return <main className="auth-wrap"><form className="auth-card" onSubmit={async e=>{e.preventDefault();try{await onLogin({username,password})}catch{setError('লগইন হয়নি। ফোন নম্বর ও পাসওয়ার্ড যাচাই করুন।')}}}><span className="eyebrow">WELCOME BACK</span><h1>আপনার অ্যাকাউন্টে লগইন</h1><label>ফোন নম্বর / ইউজারনেম<input required value={username} onChange={e=>setUsername(e.target.value)} placeholder="017XXXXXXXX"/></label><label>পাসওয়ার্ড<input required type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p className="error">{error}</p>}<button className="primary-btn full">লগইন করুন</button><p className="muted">নতুন ব্যবহারকারী? <Link className="text-link" to="/register">অ্যাকাউন্ট তৈরি করুন</Link></p></form></main>
+ return <main className="auth-wrap"><form className="auth-card" onSubmit={async e=>{e.preventDefault();setError('');try{await onLogin({username:username.trim(),password})}catch(err:unknown){setError(apiErrorMessage(err,'লগইন হয়নি। ফোন নম্বর ও পাসওয়ার্ড যাচাই করুন।'))}}}><span className="eyebrow">WELCOME BACK</span><h1>আপনার অ্যাকাউন্টে লগইন</h1><label>ফোন নম্বর / ইউজারনেম<input required value={username} onChange={e=>setUsername(e.target.value)} placeholder="017XXXXXXXX"/></label><label>পাসওয়ার্ড<input required type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p className="error" role="alert">{error}</p>}<button className="primary-btn full">লগইন করুন</button><p className="muted">নতুন ব্যবহারকারী? <Link className="text-link" to="/register">অ্যাকাউন্ট তৈরি করুন</Link></p></form></main>
 }
 function CartPage({cart,refresh,clear}:{cart:Cart|null;refresh:()=>void;clear:()=>void}) {
  const [addresses,setAddresses]=useState<any[]>([])
