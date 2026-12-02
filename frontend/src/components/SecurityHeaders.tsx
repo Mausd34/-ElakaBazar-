@@ -27,9 +27,10 @@ export function SecurityHeaders() {
     csp.content =
       "default-src 'self'; " +
       "script-src 'self' https://unpkg.com; " +
-      "style-src 'self' 'unsafe-inline'; " +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; " +
       "img-src 'self' data: https:; " +
-      "connect-src 'self' http://localhost:8000 https://sandbox.sslcommerz.com https://securepay.sslcommerz.com; " +
+      "connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 https://sandbox.sslcommerz.com https://securepay.sslcommerz.com; " +
       "frame-ancestors 'none';"
     document.head.appendChild(csp)
     elements.push(csp)

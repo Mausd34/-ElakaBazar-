@@ -1,10 +1,10 @@
 
 from django.urls import path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
-    RegisterView, MeView, AreaList, AddressViewSet,
+    LoginTokenView, RegisterView, MeView, AreaList, AddressViewSet,
     CategoryList, ShopList, ShopDetail,
     CatalogProductList, ProductCatalogList,
     ShopkeeperShops, ShopApplication,
@@ -28,7 +28,7 @@ router.register("addresses", AddressViewSet, basename="address")
 router.register("shop-products/manage", ShopProductManageViewSet, basename="shop-product-manage")
 
 urlpatterns = [
-    path("token/", TokenObtainPairView.as_view()),
+    path("token/", LoginTokenView.as_view()),
     path("token/refresh/", TokenRefreshView.as_view()),
 
     path("auth/register/", RegisterView.as_view()),

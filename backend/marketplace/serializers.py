@@ -1,12 +1,35 @@
+import re
 from decimal import Decimal
+from django.db.models import Q
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, Area, Address, Shop, Category, Product, ShopProduct, Cart, CartItem, Order, OrderItem, OrderStatusHistory, Shipment, Review
+
+BD_PHONE_REGEX = re.compile(r"^01[3-9]\d{8}$")
+
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     class Meta:
         model = User
         fields = ["id", "username", "phone", "full_name", "password"]
+
+    def validate_username(self, value):
+        return value.strip()
+
+    def validate_phone(self, value):
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not BD_PHONE_REGEX.match(cleaned):
+            raise serializers.ValidationError("একটি বৈধ বাংলাদেশি মোবাইল নম্বর দিন (উদ: 017XXXXXXXX)।")
+        if User.objects.filter(phone=cleaned).exists():
+            raise serializers.ValidationError("এই মোবাইল নম্বরটি দিয়ে আগেই অ্যাকাউন্ট তৈরি করা হয়েছে।")
+        return cleaned
+
     def create(self, validated):
         password = validated.pop("password")
         user = User(**validated, role=User.Role.CUSTOMER)
@@ -14,10 +37,27 @@ class RegisterSerializer(serializers.ModelSerializer):
         user.save()
         return user
 
+
+class PhoneOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        identifier = str(attrs.get(self.username_field, "")).strip()
+        if not identifier:
+            raise AuthenticationFailed("ফোন নম্বর অথবা ইউজারনেম দিন।")
+        user = User.objects.filter(Q(username=identifier) | Q(phone=identifier)).first()
+        if user is not None:
+            attrs[self.username_field] = user.username
+        else:
+            attrs[self.username_field] = identifier
+        try:
+            return super().validate(attrs)
+        except AuthenticationFailed:
+            raise AuthenticationFailed("ফোন নম্বর/ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।")
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username", "phone", "full_name", "role"]
+        fields = ["id", "username", "phone", "full_name", "role", "is_staff", "is_superuser"]
 
 class AreaSerializer(serializers.ModelSerializer):
     class Meta: model = Area; fields = ["id", "name", "district"]

@@ -13,10 +13,14 @@ from rest_framework import generics, permissions, status, viewsets, throttling
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import User, Area, Address, Shop, Category, Product, ShopProduct, Cart, CartItem, Order, OrderItem, OrderStatusHistory, Shipment, Review
-from .serializers import RegisterSerializer, UserSerializer, AreaSerializer, AddressSerializer, ShopSerializer, CatalogProductSerializer, CategorySerializer, ProductCatalogSerializer, ShopProductSerializer, CartSerializer, OrderSerializer, OrderTrackingSerializer, ShipmentSerializer, ReviewSerializer
+from .serializers import RegisterSerializer, UserSerializer, PhoneOrUsernameTokenObtainPairSerializer, AreaSerializer, AddressSerializer, ShopSerializer, CatalogProductSerializer, CategorySerializer, ProductCatalogSerializer, ShopProductSerializer, CartSerializer, OrderSerializer, OrderTrackingSerializer, ShipmentSerializer, ReviewSerializer
 from .permissions import IsShopkeeper, IsDeliveryAgent
 from .sslcommerz import PaymentGatewayError, initiate_payment, validate_payment
+
+class LoginTokenView(TokenObtainPairView):
+    serializer_class = PhoneOrUsernameTokenObtainPairSerializer
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer

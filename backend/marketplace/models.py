@@ -1,8 +1,20 @@
 import uuid
 from decimal import Decimal
 from django.db import models
-from django.contrib.auth.models import AbstractUser
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.validators import MinValueValidator, MaxValueValidator, RegexValidator
+
+bd_phone_validator = RegexValidator(
+    regex=r"^01[3-9]\d{8}$",
+    message="একটি বৈধ বাংলাদেশি মোবাইল নম্বর দিন (উদ: 017XXXXXXXX)।",
+)
+
+
+class CustomUserManager(UserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        extra_fields.setdefault("role", User.Role.ADMIN)
+        return super().create_superuser(username, email=email, password=password, **extra_fields)
+
 
 class User(AbstractUser):
     class Role(models.TextChoices):
@@ -12,9 +24,11 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     username = models.CharField(max_length=150, unique=True)  # phone number or email-style username
-    phone = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    phone = models.CharField(max_length=20, unique=True, null=True, blank=True, validators=[bd_phone_validator])
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CUSTOMER)
     full_name = models.CharField(max_length=150, blank=True)
+
+    objects = CustomUserManager()
 
     def __str__(self):
         return self.full_name or self.username

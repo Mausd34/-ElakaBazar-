@@ -87,12 +87,23 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 api.interceptors.response.use(
   response => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+    const requestUrl = originalRequest?.url || ''
+    const isTokenEndpoint = requestUrl.includes('/token/')
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isTokenEndpoint) {
+      originalRequest._retry = true
       if (!isRefreshing) {
         isRefreshing = true
         const refreshToken = getRefreshToken()
+        if (!refreshToken) {
+          isRefreshing = false
+          clearTokens()
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login'
+          }
+          return Promise.reject(error)
+        }
         try {
           const { data } = await axios.post(`${BASE_URL}/token/refresh/`, { refresh: refreshToken })
           setAccessToken(data.access)
@@ -102,7 +113,9 @@ api.interceptors.response.use(
         } catch {
           isRefreshing = false
           clearTokens()
-          window.location.href = '/login'
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login'
+          }
           return Promise.reject(error)
         }
       }
@@ -115,7 +128,7 @@ api.interceptors.response.use(
       })
     }
 
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !isTokenEndpoint) {
       clearTokens()
       if (window.location.pathname !== '/login') {
         window.location.href = '/login'

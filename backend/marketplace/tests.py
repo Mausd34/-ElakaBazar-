@@ -569,3 +569,66 @@ class CheckoutPaymentTests(TestCase):
         self.assertEqual(response.status_code, 400)
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PLACED)
+
+
+class AuthFlowTests(TestCase):
+    def test_register_valid_bd_phone_and_reject_invalid_phone(self):
+        client = APIClient()
+        bad = client.post(
+            "/api/v1/auth/register/",
+            {"username": "01234567890", "phone": "01234567890", "full_name": "Bad", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("phone", bad.data)
+
+        ok = client.post(
+            "/api/v1/auth/register/",
+            {"username": "01931976714", "phone": " 01931976714 ", "full_name": "Rahim", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 201)
+        self.assertEqual(ok.data["phone"], "01931976714")
+
+        # Login with phone number
+        login_res = client.post(
+            "/api/v1/token/",
+            {"username": "01931976714", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.assertIn("access", login_res.data)
+
+    def test_login_accepts_phone_when_username_differs_and_superuser_has_admin_role(self):
+        client = APIClient()
+        customer = User.objects.create_user(
+            username="cust_alias", phone="01812345678", password="StrongPass123", role="CUSTOMER"
+        )
+        login_by_phone = client.post(
+            "/api/v1/token/",
+            {"username": " 01812345678 ", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(login_by_phone.status_code, 200)
+
+        wrong_pw = client.post(
+            "/api/v1/token/",
+            {"username": customer.phone, "password": "wrongpassword"},
+            format="json",
+        )
+        self.assertEqual(wrong_pw.status_code, 401)
+        self.assertIn("detail", wrong_pw.data)
+
+        admin_user = User.objects.create_superuser(username="rootadmin", password="StrongPass123")
+        self.assertEqual(admin_user.role, User.Role.ADMIN)
+        admin_login = client.post(
+            "/api/v1/token/",
+            {"username": "rootadmin", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(admin_login.status_code, 200)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_login.data['access']}")
+        me = client.get("/api/v1/auth/me/")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.data["role"], "ADMIN")
+        self.assertTrue(me.data["is_superuser"])

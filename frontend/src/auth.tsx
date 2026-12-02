@@ -7,6 +7,8 @@ export type AuthUser = {
   phone: string | null
   full_name: string
   role: string
+  is_staff?: boolean
+  is_superuser?: boolean
 }
 
 type AuthContextType = {
@@ -57,6 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function hasRole(role: string) {
+    if (role === 'ADMIN' && (user?.is_staff || user?.is_superuser)) {
+      return true
+    }
     return user?.role === role
   }
 

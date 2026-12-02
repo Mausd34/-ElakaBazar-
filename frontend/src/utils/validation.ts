@@ -4,8 +4,7 @@
 
 /** Bangladeshi mobile number: 01XXXXXXXXX (11 digits, starts with 01) */
 export function isValidBangladeshiPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, '')
-  return /^01[3-9]\d{9}$/.test(digits)
+  return /^01[3-9]\d{8}$/.test(value.trim())
 }
 
 export function phoneErrorMessage(value: string): string | null {
@@ -18,7 +17,7 @@ export function phoneErrorMessage(value: string): string | null {
 export function validatePassword(password: string): { valid: boolean; errors: string[] } {
   const errors: string[] = []
   if (password.length < 8) errors.push('কমপক্ষে ৮ অক্ষর হতে হবে')
-  if (!/[A-Za-z]/.test(password)) errors.push('কমপক্ষে একটি வர미ণ{(অক্ষর) রাখুন')
+  if (!/[A-Za-z]/.test(password)) errors.push('কমপক্ষে একটি ইংরেজি অক্ষর রাখুন')
   if (!/\d/.test(password)) errors.push('কমপক্ষে একটি সংখ্যা রাখুন')
   if (/[\s]/.test(password)) errors.push('স্পেস রাখতে হবে না')
   return { valid: errors.length === 0, errors }
