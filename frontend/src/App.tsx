@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ShoppingBasket, MapPin, Search, UserRound, ShoppingCart, Menu, MessageCircle, Plus, Minus, Trash2, Store, Package, LogOut } from 'lucide-react'
+import { ShoppingBasket, Search, UserRound, ShoppingCart, Menu, MessageCircle, Plus, Minus, Trash2, Store, Package, LogOut } from 'lucide-react'
 import { api, logout as apiLogout } from './api'
 import { useAuth } from './auth'
 import { getRoleNavLinks } from './utils/roleLinks'
@@ -9,6 +9,7 @@ import { getUnreadCount } from './services/messaging'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SecurityHeaders } from './components/SecurityHeaders'
 import MobileBottomNav from './components/MobileBottomNav'
+import LocationDropdown, { type AreaOption } from './components/LocationDropdown'
 import RegisterPage from './pages/RegisterPage'
 import AccountPage from './pages/AccountPage'
 import CustomerOrdersPage from './pages/CustomerOrdersPage'
@@ -37,10 +38,31 @@ function apiErrorMessage(error:unknown,fallback:string) {
   return fallback
 }
 
+const SELECTED_AREA_KEY = 'elakabazar_selected_area'
+
+function loadSavedArea(): string {
+  try {
+    return localStorage.getItem(SELECTED_AREA_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function saveSelectedArea(name: string) {
+  try {
+    if (name) localStorage.setItem(SELECTED_AREA_KEY, name)
+    else localStorage.removeItem(SELECTED_AREA_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function App() {
   const { isAuthenticated, login: authLogin, fetchProfile, hasRole } = useAuth()
-  const [area,setArea] = useState('Tongi')
-  const [areas,setAreas] = useState<{id:number;name:string}[]>([])
+  const [area,setArea] = useState<string>(() => loadSavedArea())
+  const [areas,setAreas] = useState<AreaOption[]>([])
+  const [areasLoading,setAreasLoading] = useState(true)
+  const [areasError,setAreasError] = useState('')
   const [shops,setShops] = useState<Shop[]>([])
   const [products,setProducts] = useState<Product[]>([])
   const [search,setSearch] = useState('')
@@ -65,11 +87,45 @@ function App() {
     'মাছ ও মাংস': 'https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=900&q=80',
   }
 
+  async function fetchAreas() {
+    setAreasLoading(true)
+    setAreasError('')
+    try {
+      const a = await api.get('/areas/')
+      const rows: AreaOption[] = a.data.results || a.data
+      setAreas(rows)
+      return rows
+    } catch (err: unknown) {
+      console.error('Areas API load failed:', {
+        status: axiosStatus(err),
+        url: axios.isAxiosError(err) ? `${err.config?.baseURL ?? ''}${err.config?.url ?? ''}` : 'unknown',
+        error: err,
+      })
+      setAreasError('এলাকা লোড করা যায়নি।')
+      throw err
+    } finally {
+      setAreasLoading(false)
+    }
+  }
   async function load() {
     try {
-      const [a,s,p] = await Promise.all([api.get('/areas/'),api.get('/shops/'),api.get('/products/')])
-      setAreas(a.data.results || a.data); setShops(s.data.results || s.data); setProducts(p.data.results || p.data)
-    } catch { setNotice('API connection হয়নি। Backend চালু করে আবার চেষ্টা করুন।') }
+      const [loadedAreas,s,p] = await Promise.all([fetchAreas(),api.get('/shops/'),api.get('/products/')])
+      if (area && loadedAreas.length > 0 && !loadedAreas.some(item => item.name === area)) {
+        setArea('')
+        saveSelectedArea('')
+      }
+      setShops(s.data.results || s.data); setProducts(p.data.results || p.data)
+      setNotice(prev => prev.startsWith('API connection') ? '' : prev)
+    } catch (err: unknown) {
+      const status = axiosStatus(err)
+      const url = axios.isAxiosError(err) ? `${err.config?.baseURL ?? ''}${err.config?.url ?? ''}` : 'unknown'
+      console.error('Homepage API load failed:', { status, url, error: err })
+      setNotice('API connection হয়নি। Backend চালু করে আবার চেষ্টা করুন।')
+    }
+  }
+  function handleSelectArea(nextArea: string) {
+    setArea(nextArea)
+    saveSelectedArea(nextArea)
   }
   async function refreshCart() {
     if (!isAuthenticated) return
@@ -84,13 +140,17 @@ function App() {
   useEffect(()=>{setMobileMenuOpen(false)},[pathname])
   useEffect(()=>{
     const requestedArea=areas.find(a=>String(a.id)===requestedAreaId)
-    if(requestedArea) setArea(requestedArea.name)
+    if(requestedArea){
+      setArea(requestedArea.name)
+      saveSelectedArea(requestedArea.name)
+    }
   },[areas,requestedAreaId])
   useEffect(()=>{
-    if (!areaId) return
-    api.get('/shops/',{params:{area:areaId}}).then(r=>setShops(r.data.results||r.data)).catch(()=>{})
-    api.get('/products/',{params:{area:areaId}}).then(r=>setProducts(r.data.results||r.data)).catch(()=>{})
-  },[areaId])
+    if (!areas.length) return
+    const params = areaId ? { area: areaId } : undefined
+    api.get('/shops/',{params}).then(r=>setShops(r.data.results||r.data)).catch(()=>{})
+    api.get('/products/',{params}).then(r=>setProducts(r.data.results||r.data)).catch(()=>{})
+  },[areaId, areas.length])
   const visibleProducts = useMemo(()=>products.filter(p=>(`${p.product_name} ${p.product_name_bn} ${p.shop_name} ${p.category_name}`).toLowerCase().includes(search.toLowerCase())),[products,search])
   async function addToCart(p:Product) {
     if (!isAuthenticated) { navigate('/login'); return }
@@ -120,7 +180,14 @@ function App() {
       <div>
         <header className="topbar">
       <Link to="/" className="brand"><span className="brand-icon"><ShoppingBasket size={24}/></span><span>Elaka<span>Bazar</span><small>Neighborhood grocery</small></span></Link>
-      <label className="location"><MapPin size={17}/><select value={area} onChange={e=>setArea(e.target.value)}>{areas.map(a=><option key={a.id}>{a.name}</option>)}</select></label>
+      <LocationDropdown
+        areas={areas}
+        selectedArea={area}
+        loading={areasLoading}
+        error={areasError}
+        onSelect={handleSelectArea}
+        onRetry={() => void fetchAreas().catch(() => {})}
+      />
       <div className="searchbox"><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products or stores..."/></div>
       <nav><Link to="/shops">দোকান</Link><Link to="/locations">এলাকা</Link><Link to="/orders">অর্ডার</Link><Link to="/shopkeeper">দোকানদার</Link><Link to="/shopkeeper/inventory">ইনভেন্টরি</Link><Link to="/shopkeeper/apply">দোকান আবেদন</Link><Link to="/delivery">ডেলিভারি</Link><Link to="/admin">অ্যাডমিন</Link></nav>
       <Link to="/track-order" className="icon-link"><Package size={18}/><span>Track order</span></Link>
@@ -170,7 +237,7 @@ function App() {
         </section>
         <section className="stats"><div><b>{shops.length}+</b><span>স্থানীয় দোকান</span></div><div><b>{products.length}+</b><span>পণ্য</span></div><div><b>১টি ট্যাপ</b><span>সহজ অর্ডার</span></div></section>
         <section className="section"><div className="section-head"><div><span className="eyebrow">ক্যাটাগরি অনুযায়ী</span><h2>জনপ্রিয় পণ্য</h2></div><span className="muted">দৈনন্দিন প্রয়োজনীয় জিনিস</span></div><div className="categories">{[['🥬','শাকসবজি'],['🥚','ডিম ও দুধ'],['🍎','ফলমূল'],['🍚','চাল ও ডাল'],['🧴','নিত্যপণ্য'],['🐟','মাছ ও মাংস']].map(([emoji,name])=><button className="category" key={name} onClick={()=>setSearch(name)} style={{backgroundImage:`linear-gradient(180deg, rgba(255,255,255,0.72), rgba(255,255,255,0.9)), url(${categoryImages[name as keyof typeof categoryImages]})`, backgroundSize:'cover', backgroundPosition:'center'}}><span>{emoji}</span><b>{name}</b></button>)}</div></section>
-        <section className="section" id="products"><div className="section-head"><div><span className="eyebrow">স্থানীয় দোকান থেকে</span><h2>সেরা পণ্যসমূহ</h2></div><span className="muted">{area}</span></div><div className="product-grid">{visibleProducts.map(p=><article className="product-card" key={p.id}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.product_name}/>:<span>🛒</span>}<small>{p.category_name}</small></div><div className="product-info"><span className="muted shop-name"><Store size={13}/>{p.shop_name}</span><h3>{p.product_name_bn || p.product_name}</h3><p className="muted">{p.product_name} · {p.unit}</p><div className="product-bottom"><b>৳{Number(p.price).toFixed(2)}</b><button disabled={busy} onClick={()=>addToCart(p)} aria-label="Add to cart"><Plus size={18}/></button></div><button type="button" className="message-shop-btn" onClick={()=>openShopChat(p.shop, p.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></article>)}</div>{visibleProducts.length===0&&<div className="empty"><Package size={32}/><h3>এখনও কোনো পণ্য পাওয়া যায়নি</h3><p>অন্য এলাকা বা পণ্য দিয়ে খুঁজে দেখুন।</p></div>}</section>
+        <section className="section" id="products"><div className="section-head"><div><span className="eyebrow">স্থানীয় দোকান থেকে</span><h2>সেরা পণ্যসমূহ</h2></div><span className="muted">{area || 'সব এলাকা'}</span></div><div className="product-grid">{visibleProducts.map(p=><article className="product-card" key={p.id}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.product_name}/>:<span>🛒</span>}<small>{p.category_name}</small></div><div className="product-info"><span className="muted shop-name"><Store size={13}/>{p.shop_name}</span><h3>{p.product_name_bn || p.product_name}</h3><p className="muted">{p.product_name} · {p.unit}</p><div className="product-bottom"><b>৳{Number(p.price).toFixed(2)}</b><button disabled={busy} onClick={()=>addToCart(p)} aria-label="Add to cart"><Plus size={18}/></button></div><button type="button" className="message-shop-btn" onClick={()=>openShopChat(p.shop, p.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></article>)}</div>{visibleProducts.length===0&&<div className="empty"><Package size={32}/><h3>এখনও কোনো পণ্য পাওয়া যায়নি</h3><p>অন্য এলাকা বা পণ্য দিয়ে খুঁজে দেখুন।</p></div>}</section>
         <section className="section"><div className="section-head"><div><span className="eyebrow">আপনার আবাসনের কাছাকাছি</span><h2>আপনার এলাকার দোকান</h2></div><Link to="/shops" className="text-link">সব দোকান দেখুন →</Link></div><div className="shop-grid">{shops.map(s=><div className="shop-card" key={s.id}><div className="shop-avatar"><Store size={26}/></div><div className="shop-card-body"><h3>{s.name}</h3><p className="muted">{s.area_name} · {s.address}</p><small>ডেলিভারি ৳{s.delivery_fee} · মিনিমাম ৳{s.minimum_order}</small><button type="button" className="message-shop-btn" onClick={()=>openShopChat(s.id)}><MessageCircle size={14}/> দোকানকে মেসেজ করুন</button></div></div>)}</div></section>
         <section className="section team-section">
           <div className="section-head"><div><span className="eyebrow">আমাদের পরিচয়</span><h2>আমাদের টিম</h2></div></div>
